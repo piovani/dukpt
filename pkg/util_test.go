@@ -46,3 +46,44 @@ func TestGenerateNextKsn_RejectsWrongLength(t *testing.T) {
 		require.Error(t, err, "DES length %d", n)
 	}
 }
+
+func TestGenerateNextAesKsn_RejectsExhaustedCounter(t *testing.T) {
+	for _, ksn := range []string{"1234567890123456FFFF0000", "1234567890123456FFFF0001", "1234567890123456FFFFFFFF"} {
+		next, err := GenerateNextAesKsn(HexDecode(ksn))
+		require.Error(t, err, ksn)
+		require.Nil(t, next, ksn)
+	}
+}
+
+func TestGenerateNextAesKsn_LastValidCounter(t *testing.T) {
+	next, err := GenerateNextAesKsn(HexDecode("1234567890123456FFFEFFFF"))
+	require.NoError(t, err)
+	require.Equal(t, "1234567890123456ffff0000", HexEncode(next))
+	require.True(t, IsValidAesKsn(next))
+}
+
+func TestGetDesTcFromKsn_ThreeBytes(t *testing.T) {
+	tests := []struct {
+		ksn  string
+		want uint32
+	}{
+		{ksn: "000000", want: 0},
+		{ksn: "000001", want: 1},
+		{ksn: "E00005", want: 5},
+		{ksn: "1FFFFF", want: 0x1FFFFF},
+	}
+	for _, tc := range tests {
+		require.Equal(t, tc.want, GetDesTcFromKsn(HexDecode(tc.ksn)), tc.ksn)
+	}
+	require.Equal(t, uint32(0), GetDesTcFromKsn(HexDecode("0001")))
+}
+
+func TestGenerateNextDesKsn_ThreeBytesAdvances(t *testing.T) {
+	ksn := HexDecode("000001")
+	for want := uint32(2); want <= 4; want++ {
+		next, err := GenerateNextDesKsn(ksn)
+		require.NoError(t, err)
+		require.Equal(t, want, GetDesTcFromKsn(next))
+		ksn = next
+	}
+}

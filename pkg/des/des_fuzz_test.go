@@ -1,3 +1,7 @@
+// Copyright 2020 The Moov Authors
+// Use of this source code is governed by an Apache License
+// license that can be found in the LICENSE file.
+
 package des
 
 import (
@@ -83,6 +87,9 @@ func FuzzPinRoundTrip(f *testing.F) {
 	f.Add(item0Key(), "1234", "4111111111111111", "ISO-0")
 	f.Add(item0Key(), "123456", "4111111111111111", "ISO-3")
 	f.Add(item0Key(), "12345", "", "ECI2")
+	f.Add(item0Key(), "1234567", "", "ECI3")
+	f.Add(item0Key(), "1234567", "", "VISA2")
+	f.Add(item0Key(), "1234567890123", "", "VISA3")
 	f.Add(item0Key(), "", "", "")
 	f.Add(item0Key(), "12", "abc", "nope")
 
@@ -96,16 +103,16 @@ func FuzzPinRoundTrip(f *testing.F) {
 		}
 		got, err := DecryptPin(key, ciphertext, pan, format)
 		require.NoError(t, err)
-		if strings.EqualFold(format, "ECI2") {
-			want := pin
-			if len(want) > 4 {
-				want = want[:4]
-			}
-			require.Equal(t, want, got)
-			return
-		}
-		require.Equal(t, pin, got)
+		require.Equal(t, encodedPin(pin, format), got)
 	})
+}
+
+func encodedPin(pin, format string) string {
+	limits := map[string]int{"ECI2": 4, "ECI3": 6, "VISA2": 6, "VISA3": 12}
+	if limit, ok := limits[strings.ToUpper(format)]; ok && len(pin) > limit {
+		return pin[:limit]
+	}
+	return pin
 }
 
 func item0Key() []byte {
